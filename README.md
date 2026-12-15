@@ -2,19 +2,19 @@
 
 **MSC 520 — Artificial Intelligence | Fall 2026**
 
-This project studies three-class prediction of students' academic performance (Class: L, M, H) using the xAPI-Edu-Data dataset. It implements two approaches:
+This project compares two models for three-class prediction of students' academic performance (Class: L, M, H) using the xAPI-Edu-Data dataset:
 
-1. **Random Forest** — a scikit-learn pipeline with median imputation for numeric features, most-frequent imputation and one-hot encoding for categorical features, and class-balanced training.
-2. **Bayesian Network** — a discrete Bayesian network with Class as the parent of the observed predictors (a Naive-Bayes-style structure), quantile discretization for numeric predictors, and BDeu parameter estimation.
+1. **Random Forest** — scikit-learn pipeline with median imputation for numeric features, most-frequent imputation and one-hot encoding for categorical features, and class-balanced training.
+2. **Bayesian Network** — discrete Naive-Bayes-style network with Class as parent of each predictor, training-set quantile discretization for numeric predictors, and BDeu parameter estimation.
 
 ## Repository contents
 
 - \`data/README.md\` — dataset source and download instructions. The CSV is not committed.
 - \`data_dictionary.md\` — column descriptions and inferred data types.
 - \`src/explore_data.py\` — initial dataset inspection.
-- \`src/train_models.py\` — training and evaluation pipeline for both models.
+- \`src/train_models.py\` — training and evaluation pipeline for both models, including pgmpy-compatible BDeu parameter estimation.
 - \`results/data_exploration_report.md\` — dataset checks and preprocessing considerations.
-- \`results/model_evaluation.md\` — verified Random Forest metrics and Bayesian Network execution status.
+- \`results/model_evaluation.md\` — verified metrics, classification reports, confusion matrices, interpretation, and limitations.
 
 ## Dataset setup
 
@@ -28,27 +28,27 @@ python -m pip install -r requirements.txt
 
 ## Run
 
-Inspect the dataset:
-
 \`\`\`bash
 python src/explore_data.py
-\`\`\`
-
-Train and evaluate both models:
-
-\`\`\`bash
 python src/train_models.py
 \`\`\`
 
 The training script writes the model comparison, classification reports, and confusion matrices into \`results/\`.
 
-## Current verification status
+## Verified result
 
-The Random Forest result documented in \`results/model_evaluation.md\` was independently reproduced using the repository's preprocessing, split, and estimator settings. The Bayesian Network implementation is present, but its result is not yet reported as verified; run the training script in an environment where the pinned \`pgmpy\` dependency is installed.
+Both models were run on the same stratified 70/30 holdout split (random seed 42) after removing two exact duplicate rows from the 480-row source dataset. The test set contains 144 records.
+
+| Model | Accuracy | Macro F1 |
+|---|---:|---:|
+| Random Forest | **77.78%** | **78.53%** |
+| Bayesian Network | 62.50% | 63.49% |
+
+See \`results/model_evaluation.md\` for per-class metrics and confusion matrices.
 
 ## Important interpretation note
 
-The dataset contains activity and attendance-related predictors. Their exact measurement windows relative to the final academic class are not established here. Therefore, do not describe this as guaranteed early prediction; discuss possible temporal leakage as a limitation.
+The dataset contains activity and attendance-related predictors. Their exact measurement windows relative to the final academic class are not established here. Do not describe this as guaranteed early prediction; discuss possible temporal leakage as a limitation.
 
 ## Dataset source
 
