@@ -1,6 +1,4 @@
-
 from pathlib import Path
-import json
 import warnings
 
 import numpy as np
@@ -127,7 +125,6 @@ def main():
     )
 
     # Model 1: Random Forest
-
     numeric_features = X.select_dtypes(
         include=["number"]
     ).columns.tolist()
@@ -163,82 +160,64 @@ def main():
     rf_predictions = rf_model.predict(X_test)
 
     # Model 2: Bayesian Network
-
-    bn_train, bn_test = prepare_bayesian_data(
-        X_train, X_test
-    )
-
+    bn_train, bn_test = prepare_bayesian_data(X_train, X_test)
     bn_train[TARGET] = y_train.values
 
     edges = [(TARGET, col) for col in X.columns]
-
     bn_model = DiscreteBayesianNetwork(edges)
 
-    bn_model.fit(
-        bn_train,
-        estimator=BayesianEstimator,
-        prior_type="BDeu",
-        equivalent_sample_size=5
+    # pgmpy-compatible BDeu parameter estimation
+    bn_estimator = BayesianEstimator(bn_model, bn_train)
+    bn_model.add_cpds(
+        *bn_estimator.get_parameters(
+            prior_type="BDeu",
+            equivalent_sample_size=5
+        )
     )
 
     inference = VariableElimination(bn_model)
-
     bn_predictions = []
 
     for _, row in bn_test.iterrows():
         evidence = row.to_dict()
-
         result = inference.map_query(
             variables=[TARGET],
             evidence=evidence,
             show_progress=False
         )
-
         bn_predictions.append(result[TARGET])
 
     # Evaluation
-
     results = [
         evaluate_model("Random Forest", y_test, rf_predictions),
         evaluate_model("Bayesian Network", y_test, bn_predictions)
     ]
 
     results_df = pd.DataFrame(results)
+    results_df.to_csv(RESULTS_DIR / "model_comparison.csv", index=False)
 
-    results_df.to_csv(
-        RESULTS_DIR / "model_comparison.csv",
-        index=False
-    )
-
-    with open(
-        RESULTS_DIR / "classification_reports.txt",
-        "w"
-    ) as file:
+    with open(RESULTS_DIR / "classification_reports.txt", "w") as file:
         file.write("RANDOM FOREST\n")
-        file.write(
-            classification_report(y_test, rf_predictions)
-        )
-
+        file.write(classification_report(y_test, rf_predictions))
         file.write("\nBAYESIAN NETWORK\n")
-        file.write(
-            classification_report(y_test, bn_predictions)
-        )
+        file.write(classification_report(y_test, bn_predictions))
+
+    labels = sorted(y.unique())
 
     pd.DataFrame(
-        confusion_matrix(y_test, rf_predictions),
-        index=sorted(y.unique()),
-        columns=sorted(y.unique())
+        confusion_matrix(y_test, rf_predictions, labels=labels),
+        index=labels,
+        columns=labels
     ).to_csv(RESULTS_DIR / "rf_confusion_matrix.csv")
 
     pd.DataFrame(
-        confusion_matrix(y_test, bn_predictions),
-        index=sorted(y.unique()),
-        columns=sorted(y.unique())
+        confusion_matrix(y_test, bn_predictions, labels=labels),
+        index=labels,
+        columns=labels
     ).to_csv(RESULTS_DIR / "bn_confusion_matrix.csv")
 
     print("\nMODEL COMPARISON")
     print(results_df.to_string(index=False))
-
     print("\nResults saved in:", RESULTS_DIR)
 
 
